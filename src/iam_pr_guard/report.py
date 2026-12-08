@@ -24,11 +24,14 @@ SAFE = re.compile(r"[\w.@:/+-]+")
 _BREAKS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")  # anything that could start a new Markdown line
 _PUNCTUATION = re.compile(r"([\\`*_\[\]|~])")  # links, images, emphasis, code and table cells
 # GitHub turns these into mentions, issue links and URLs even after a backslash; a zero-width space stops it.
-_AUTOLINKS = re.compile(r"(?<!\w)@(?=\w)|#(?=\w)|(?<=\w):(?=//)|\bw(?=ww\.)|\bG(?=H-\d)", re.IGNORECASE)
+# GitHub counts only ASCII letters, digits and _ as word characters, so "é@octocat" is still a mention.
+_AUTOLINKS = re.compile(r"(?<![A-Za-z0-9_])@(?=\w)|#(?=\w)|(?<=\w):(?=//)|w(?=ww\.)|(?<![A-Za-z0-9_])G(?=H-\d)",
+                        re.IGNORECASE)
 
 
 def _clip(value) -> str:
-    text = _BREAKS.sub(" ", str(value))
+    text = str(value).encode("utf-8", "backslashreplace").decode("utf-8")  # a lone surrogate cannot be written
+    text = _BREAKS.sub(" ", text)
     return text if len(text) <= MAX_VALUE else text[:MAX_VALUE - 1] + "…"
 
 

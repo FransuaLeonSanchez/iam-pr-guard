@@ -17,7 +17,7 @@ At work I am one of the approvers of an IAM-as-code repository on Google Cloud. 
 Most of them are fine, but each one needs the same checks by hand:
 
 - **Traceability**: does the branch name the ticket, and does the change belong to it?
-- **Least privilege**: is it a basic role such as `roles/owner`, or a role that can impersonate service accounts?
+- **Least privilege** (Saltzer & Schroeder, 1975): is it a basic role such as `roles/owner`, or a role that can impersonate service accounts?
 - **Who gets access**: a personal Gmail account, a whole domain, or `allUsers`?
 - **Temporary access**: does it expire, and not a year from now?
 
@@ -30,7 +30,7 @@ Doing this by eye on every pull request is slow, and a long queue is exactly whe
 1. validates the YAML files the pull request changed;
 2. works out which bindings are **added** and which are **removed** (base branch vs pull request);
 3. applies the [17 rules](#rules) configured in [`policy.yaml`](policy.yaml);
-4. posts one comment on the pull request and updates it on every push, writes the same report to the job summary and keeps the full JSON report with the run;
+4. on pull requests that change `iam/` or `policy.yaml`, posts one comment and updates it on every later push (pull requests from forks get none); every run writes the report to the job summary and keeps the full JSON report with the run;
 5. fails the check on **BLOCK**, or if the verdict cannot be read, so with [branch protection](#using-it-on-a-real-repository) the pull request cannot be merged.
 
 A PASS is not an approval. A person still approves every pull request; the tool takes over the mechanical part so the approver can focus on whether the access makes sense.
@@ -64,7 +64,7 @@ request                  verdict   +   -  rules                           expect
 10-long-expiry           REVIEW    1   0  EXPIRY-001 TICKET-002           ok
 ```
 
-Each request also gets its Markdown report in `out/<request>.md`, plus `out/summary.csv` and `out/summary.json`. A request folder holds `request.yaml` (title, branch, submission date, optionally `expect` and `expected_rules`) and the project files it changes. `batch` exits with `1` if any request gets a different verdict or, when `expected_rules` is given, a different list of rules.
+Each request also gets its Markdown report in `out/<request>.md`, plus `out/summary.csv` and `out/summary.json`. A request folder holds `request.yaml` (title, branch, submission date, optionally `expect` and `expected_rules`) and a `projects/` folder with the project files it changes. `batch` exits with `1` if any request gets a different verdict or, when `expected_rules` is given, a different list of rules.
 
 ```bash
 # 2) Review one change: compare two folders of project files (this is what the GitHub Action does)
@@ -106,12 +106,12 @@ flowchart LR
 Design decisions, and why:
 
 - **No LLM at run time.** A security gate has to give the same answer every time, explain each finding and keep IAM data inside the company. Plain rules do that, cost nothing per run and cannot be talked out of a BLOCK by text hidden in a pull request. The LLM was my partner for *building* the tool.
-- **The reviewer and the policy are installed from the base commit.** A pull request that edits the rules or `policy.yaml` is still judged by the old ones, and a policy edit gets POLICY-001. The workflow file is the exception: for `pull_request` events GitHub runs it as it is in the pull request, so a pull request could edit it. That is why [`CODEOWNERS`](.github/CODEOWNERS) covers `.github/`, `src/`, `pyproject.toml` and `policy.yaml`, and why the [setup below](#using-it-on-a-real-repository) requires code-owner review.
+- **The reviewer and the policy are installed from the base commit.** A pull request that edits the rules or `policy.yaml` is still judged by the old ones, and a policy edit gets POLICY-001. The workflow file is the exception: for `pull_request` events GitHub runs it as it is in the pull request (GitHub, n.d.-a), so a pull request could edit it. That is why [`CODEOWNERS`](.github/CODEOWNERS) covers `.github/`, `src/`, `pyproject.toml` and `policy.yaml`, and why the [setup below](#using-it-on-a-real-repository) requires code-owner review.
 - **The check is the signal; the comment is for reading.** Any workflow in a repository can post as `github-actions[bot]`, so approvers rely on the required check, not on the colour of the comment.
-- **Unknown means review.** A role that is not on the pre-approved list goes to a person (ROLE-003), and so does an identity the repository cannot vouch for (MEMBER-005), the same way a model should not trust an input unlike anything it was trained on.
-- **Only what changed.** Bindings already on the base branch are not re-reported, and schema errors are reported only for files the pull request touched.
-- **Untrusted text is made inert.** Branch names, file names and YAML values can contain Markdown or HTML, so the report turns line breaks into spaces, escapes Markdown punctuation and HTML, and puts a zero-width space after `@`, `#` and `://`: on GitHub a backslash does not stop `@mentions` or `#123` links. A pull request cannot fake a heading, a green banner, an image or a link.
-- **The workflow follows GitHub's hardening advice:** `pull_request` rather than `pull_request_target`, minimal `permissions`, the branch name passed through an environment variable instead of being pasted into the script, actions pinned to commit SHAs, reports written outside the checkout, symbolic links refused, and a gate that fails closed: anything other than PASS or REVIEW, including a missing report, fails the check (GitHub, n.d.-b).
+- **Unknown means review.** A role that is not on the pre-approved list goes to a person (ROLE-003), and so do an identity the repository cannot vouch for (MEMBER-005) and a project it has never seen (ENV-001), the same way a model should not trust an input unlike anything it was trained on.
+- **Only what changed.** Bindings already on the base branch are not re-reported, and schema errors are reported only for files the pull request touched. A pull request that changes no IAM file and not the policy, such as a code or documentation change, needs no ticket.
+- **Untrusted text is made inert.** Branch names, file names and YAML values can contain Markdown or HTML, so the report turns line breaks into spaces, escapes Markdown punctuation and HTML, and breaks `@mentions`, `#123` references and web addresses with a zero-width space, because on GitHub a backslash does not stop them. A pull request cannot fake a heading, a green banner, an image, a mention or a link to another site. E-mail addresses are left alone, so they still show as `mailto:` links.
+- **The workflow follows GitHub's hardening advice:** `pull_request` rather than `pull_request_target`, minimal `permissions`, the branch name passed through an environment variable instead of being pasted into the script, and actions pinned to commit SHAs (GitHub, n.d.-b). It also writes its reports outside the checkout, refuses symbolic links and fails closed: anything other than PASS or REVIEW, including a missing report, fails the check.
 
 ## Rules
 
@@ -119,25 +119,25 @@ Severities: **block** fails the check, **review** asks the approver to look clos
 
 | Rule | Severity | Fires when | Why |
 |---|---|---|---|
-| TICKET-001 | block | the branch is not `feature/RITM<7 digits>-<suffix>`, with a suffix of lowercase letters and digits | every change must trace back to an approved request |
+| TICKET-001 | block | the pull request changes the IAM files or the policy, and its branch is not `feature/RITM<7 digits>-<suffix>`, with a suffix of lowercase letters and digits | every access change must trace back to an approved request |
 | TICKET-002 | review | an added binding cites a different ticket than the branch | usually a copy-paste from another request |
-| SCHEMA-001 | block | invalid YAML or text that is not UTF-8, a file that is not `<project-id>.yaml` directly in the folder, a project declared in two files, unknown environment, malformed role, member, expiry or ticket, unknown keys | Terraform would fail later, or apply something nobody meant |
+| SCHEMA-001 | block | invalid YAML (including merge keys `<<`, which PyYAML releases resolve differently) or text that is not UTF-8, a file that is not `<project-id>.yaml` directly in the folder (`.yml` included), unknown environment, malformed role, member, expiry or ticket, unknown keys | Terraform would fail later, or apply something nobody meant |
 | DUP-001 | info | the same member is listed twice for the same role | harmless but noisy |
 | ROLE-001 | block | `roles/owner` or `roles/editor` | basic roles are far broader than any data request needs |
-| ROLE-002 | review | a high-privilege role: service-account impersonation, `roles/viewer`, or any role whose name contains "admin" | these roles allow privilege escalation or very broad access |
+| ROLE-002 | review | a role in `review_roles` (service-account impersonation, `roles/viewer`, `roles/bigquery.dataOwner`, `roles/secretmanager.secretAccessor`) or any role whose name contains "admin" | these roles allow privilege escalation or very broad access |
 | ROLE-003 | review | any other role that is not in `pre_approved_roles` | an unfamiliar role is never approved by default |
 | MEMBER-001 | block | `allUsers` or `allAuthenticatedUsers` | the resource would become public |
 | MEMBER-002 | block | a `user:`, `group:` or `domain:` outside `allowed_domains` | personal or external accounts |
 | MEMBER-003 | review | an individual `user:` in a prod project with no expiry | prefer groups, or temporary access |
 | MEMBER-004 | review | a `domain:` grant | it gives access to every account in the company |
-| MEMBER-005 | review | a service account from a project outside this repository, or an identity from a workload or workforce pool (`principal://`, `principalSet://`) | the repository cannot vouch for who controls that identity |
-| EXPIRY-001 | block / review | the expiry is before today / more than `max_expiry_days` (90) away | temporary access must really be temporary |
+| MEMBER-005 | review | a service account whose project has no file on the base branch (a file added by the same pull request does not count), or an identity from a workload or workforce pool (`principal://`, `principalSet://`, GKE's `PROJECT.svc.id.goog[namespace/name]`) | the repository cannot vouch for who controls that identity |
+| EXPIRY-001 | block / review | the expiry is before today / more than `max_expiry_days` (90) away | temporary access must really be temporary; a far-off date is usually a typo in the year |
 | SCOPE-001 | review | more than 10 new bindings, or changes (added or removed) in more than 3 projects | a large request deserves a second look |
-| ENV-001 | review | a project's `environment` changes, compared by project id so a renamed file cannot hide it; grants added in the same pull request are judged by the stricter environment | relabelling prod as dev would skip the prod rules |
-| POLICY-001 | review | the pull request edits `policy.yaml` | the policy itself needs its owner's approval |
+| ENV-001 | review | a project's `environment` changes (compared by project id), or the pull request adds a new project file; grants added in the same pull request are judged by the stricter environment | relabelling prod as dev, directly or by deleting a project and adding it back, would skip the prod rules |
+| POLICY-001 | review / block | the pull request edits `policy.yaml` / the edited policy is missing or does not load | the policy needs its owner's approval, and a broken one would make every later review fail |
 | REMOVE-001 | info | access is removed | low risk, but it should match the ticket |
 
-The lists behind these rules (allowed domains, blocked, review and pre-approved roles, limits) live in [`policy.yaml`](policy.yaml), so a team can adapt them without touching the code. The defaults follow Google Cloud's guidance on basic roles, service-account impersonation, public principals and groups (Google Cloud, 2026a, 2026b, 2026c).
+The lists behind these rules (allowed domains, blocked, review and pre-approved roles, limits) live in [`policy.yaml`](policy.yaml), so a team can adapt them without touching the code. The policy file is checked when it is loaded: values of the wrong type, environments that are not listed and role names that could never match are errors, not silently unused rules. The defaults follow Google Cloud's guidance on basic roles and groups (Google Cloud, 2026a) and on service-account impersonation (Google Cloud, 2026b); the member formats, including the public principals `allUsers` and `allAuthenticatedUsers`, follow Google Cloud (2026c).
 
 ## Results
 
@@ -145,9 +145,10 @@ The lists behind these rules (allowed domains, blocked, review and pre-approved 
 |---|---|
 | Development set: the 10 requests in [`samples/requests`](samples/requests), written while the rules were being built | 10/10 expected verdicts (3 PASS, 3 REVIEW, 4 BLOCK) |
 | Held-out set: 16 requests in [`samples/holdout`](samples/holdout), written by two agents that never saw the code, **first run** | 16/16 verdicts and 16/16 exact lists of rules |
-| Adversarial review: two reviewers tried to break the tool and its GitHub Action | 21 problems found (4 high), all fixed test-first ([DEVLOG #8](DEVLOG.md#8-two-reviewers-tried-to-break-it)) |
-| Tests over the loader, the rules, the report, the CLI and the workflows | 113 (one needs symbolic links, so it is skipped on Windows) |
-| Mutation check: 22 realistic bugs injected one at a time (an off-by-one on the expiry limit, a missing HTML escape, a relabel judged by the new environment only, …) | 22/22 caught by the tests |
+| Adversarial review, round 1: two reviewers tried to break the tool and its GitHub Action | 21 problems found (4 high), all fixed test-first ([DEVLOG #8](DEVLOG.md#8-two-reviewers-tried-to-break-it)) |
+| Adversarial review, round 2: a correctness reviewer and a claims auditor, each finding checked by an agent told to refute it | 17 distinct problems confirmed (1 high, 3 medium), plus one found by the first real pull request; all fixed test-first or corrected here ([DEVLOG #9](DEVLOG.md#9-the-first-real-pull-request-and-a-second-review-round)) |
+| Tests over the loader, the rules, the report, the CLI and the workflows | 130 (one needs symbolic links, so it is skipped on Windows) |
+| Mutation check: 40 realistic bugs injected one at a time (an off-by-one on the expiry limit, a missing HTML escape, a relabel judged by the new environment only, …) | 40/40 caught by the tests |
 | Speed | about a second for a whole batch, against minutes of reading per request |
 
 Held-out confusion matrix, first run:
@@ -160,7 +161,7 @@ Held-out confusion matrix, first run:
 
 A perfect held-out score deserves a caveat. The testers labelled the cases from the same written rules, so the score shows that the code does what the rules say, on requests it was not tuned on. It does not show that the rules are the right ones; the adversarial reviewers and, later, real pull requests answer that (see [DEVLOG.md](DEVLOG.md)).
 
-After the review fixes the held-out verdicts are still 16/16. One label changed on purpose: h15 gives a partner company's service account read access to finance data, which the new rule MEMBER-005 now also flags, so its expected rules gained MEMBER-005 (the verdict stays REVIEW; the change is noted in the file). CI runs both sample sets on every push.
+After the review fixes the held-out verdicts are still 16/16. One label changed on purpose: h15 gives a partner company's service account read access to finance data, which the new rule MEMBER-005 now also flags, so its expected rules gained MEMBER-005 (the verdict stays REVIEW; the change is noted in the file). The second round of fixes changed no sample's verdict or rules. CI runs both sample sets on every push to `main` and on every pull request.
 
 ```bash
 # Reproduce the held-out run
@@ -171,8 +172,8 @@ iam-pr-guard batch --base iam/projects --requests samples/holdout --policy polic
 
 ```text
 iam-pr-guard/
-├── src/iam_pr_guard/        # the tool: loader, rules, report, CLI (about 590 lines)
-├── tests/                   # pytest suite (113 tests)
+├── src/iam_pr_guard/        # the tool: loader, rules, report, CLI (about 620 lines)
+├── tests/                   # pytest suite (130 tests)
 ├── policy.yaml              # the review policy: domains, role lists, limits
 ├── iam/projects/            # demo IAM state: 5 fictional projects (dev, qa, prod)
 ├── samples/
@@ -182,7 +183,7 @@ iam-pr-guard/
 │   ├── CODEOWNERS           # who must approve changes to the workflow, the code and the policy
 │   └── workflows/
 │       ├── iam-pr-guard.yml # the PR check: review, comment, gate
-│       └── ci.yml           # lint + tests + both sample sets on every push
+│       └── ci.yml           # lint + tests + both sample sets, on pushes to main and pull requests
 ├── docs/                    # slides (PDF + HTML source) and screenshots
 ├── DEVLOG.md                # problem-solving log: symptom, cause, fix, re-check
 ├── requirements.txt         # runtime dependency (PyYAML)
@@ -204,7 +205,7 @@ The course describes machine-learning work as five steps. I kept the same shape,
 | 1. Define | My review work as a three-class classification problem: each pull request is PASS, REVIEW or BLOCK. Success means the right verdict on requests the rules were not written for. |
 | 2. Data | A demo IAM state (5 fictional projects in dev, qa and prod) and 10 labelled requests: the development set. |
 | 3. Build | Tests first: 51 tests written and seen failing before the code existed, then the implementation until they passed. |
-| 4. Optimize | Linter, a mutation check (first 11 injected bugs, later 22, all caught), a held-out set written by two independent agents, and two adversarial reviewers whose 21 findings were fixed test-first. |
+| 4. Optimize | Linter, a mutation check (first 11 injected bugs, finally 40, all caught), a held-out set written by two independent agents, and two rounds of adversarial reviewers whose findings were all fixed test-first. |
 | 5. Deploy | A GitHub Action that comments on the pull request and blocks the merge on BLOCK, plus CI for the repository itself. |
 
 ### Core prompts
@@ -233,17 +234,19 @@ Every problem went the same way: **symptom → root cause → fix → re-check**
 | [6](DEVLOG.md#6-the-research-changed-two-rules) | The research found two gaps in the rules | whole-domain grants and unlisted roles passed silently | MEMBER-004 and ROLE-003, test-first |
 | [7](DEVLOG.md#7-a-held-out-set-written-by-agents-that-never-saw-the-code) | A score on the development set proves little | those requests were written alongside the rules | 16 held-out requests from agents that never saw the code: 16/16 on the first run |
 | [8](DEVLOG.md#8-two-reviewers-tried-to-break-it) | Two reviewers broke it 21 ways: an impossible date crashed the review, a renamed file hid a prod → dev relabel, a symbolic link or a retargeted pull request could switch the gate off, YAML values could inject links and headings into the comment | missing checks at the edges: parsing, file names, the workflow and GitHub's Markdown | each finding reproduced as a failing test, then fixed; 113 tests, 22/22 mutations caught, both sample sets still right |
+| [9](DEVLOG.md#9-the-first-real-pull-request-and-a-second-review-round) | The first real pull request, a one-line test fix, got BLOCK; a second review found a YAML merge key that changed the verdict with the PyYAML version, and claims the code did not back | TICKET-001 applied to pull requests that are not access requests; edge cases in parsing and Markdown; a README that said more than the setup guaranteed | fixed test-first and corrected in the docs; 130 tests, 40/40 mutations caught, both sample sets unchanged |
 
 What I learned about working with the agent:
 
 - **It needs a way to be wrong out loud.** The test-first rule, the expected verdicts and the held-out set turned "it works" into numbers the agent could not argue with.
 - **Its confident claims need an adversary.** The first workflow said in a comment that code from a pull request never runs with a write token. That is false for branches in the same repository, and only the security reviewer, told to attack, caught it.
 - **Independence has to be designed.** The held-out testers saw only the written rules, never the code; otherwise they would have tested what the code does instead of what it should do.
+- **Real use finds what reviews miss.** Four reviewer agents went through the tool, and none of them asked what happens to a pull request that is not an access request. The first real one answered it within a minute.
 
 ## Using it on a real repository
 
 1. Put the IAM files in `iam/projects/`, one `<project-id>.yaml` per project, and adapt `policy.yaml` and the owners in [`.github/CODEOWNERS`](.github/CODEOWNERS).
-2. Protect `main` with a branch ruleset: require a pull request, require the status check `review` from GitHub Actions, require review from code owners, and allow no bypass.
+2. Protect `main` with a branch ruleset: require a pull request with at least one approval, dismiss stale approvals when new commits are pushed, require review from code owners, require the status check `review` from GitHub Actions, and allow no bypass. Without the approval count, a pull request that only changes `iam/` gets a green check on REVIEW and could be merged by its author.
 3. Leave the gate as it is: the check fails on BLOCK, on a missing or unreadable report and on symbolic links, and it runs again when someone changes the base branch of a pull request.
 4. Pull requests from forks get a read-only token, so they get no comment; the check and the job summary still work.
 
@@ -253,6 +256,7 @@ In this demo the tool lives in the same repository as the IAM files and is insta
 
 - The tool checks what is written in the YAML, not what a role really grants: the role lists in `policy.yaml` carry that knowledge, and they need an owner.
 - Temporary access is modelled as a simple `expires` date. Real IAM conditions are CEL expressions, which this demo does not parse.
+- A permanent grant to a group passes, while the same grant with an expiry a year away goes to review. That is on purpose: EXPIRY-001 is there to catch a wrong year in temporary access, and in prod only individual users need an expiry (MEMBER-003). A team that wants every permanent prod grant reviewed would need one more rule.
 - Google-managed service agents and default service accounts (for example `…@gcp-sa-bigquery.iam.gserviceaccount.com`) do not belong to a project in the repository, so they go to review (MEMBER-005). The tool also does not know about separation-of-duties pairs or resource-level bindings (buckets, datasets).
 - The workflow's protections are checked by tests that read the workflow file and by the reviewers' reading of GitHub's documentation. They have not yet been exercised on a live repository with branch protection.
 - A natural next step is an optional plain-language summary for the approver written by an LLM. It would be advisory only: it could explain a finding, never turn a BLOCK into a PASS.

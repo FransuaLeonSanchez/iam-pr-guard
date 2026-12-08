@@ -90,6 +90,19 @@ def test_many_long_rows_still_fit_in_one_comment():
     assert len(md) < 65_536 and "IAM PR Guard: REVIEW" in md and "more changes not shown" in md
 
 
+def test_non_ascii_letters_and_underscores_do_not_let_mentions_or_links_through():
+    # GitHub only counts ASCII letters as part of a word, so "é@octocat" is a mention and "x_www." a link.
+    bad = Finding("SCHEMA-001", "block", "invalid member 'é@octocat' x_www.example.com/approve éGH-12", "x.yaml")
+    md = to_markdown(result(findings=[bad], verdict="BLOCK"))
+    assert "@octocat" not in md and "www.example" not in md and "GH-12" not in md
+
+
+def test_text_that_is_not_valid_unicode_cannot_stop_the_report_being_written():
+    odd = Binding("acme-dev-sales-raw", "dev", "roles/bigquery.dataViewer",
+                  "principal://iam.googleapis.com/locations/global/workforcePools/p/subject/\ud800")
+    to_markdown(result(added=[odd], verdict="REVIEW")).encode("utf-8")  # a lone surrogate used to raise here
+
+
 def test_truncation_keeps_one_row_of_every_rule():
     noise = [Finding("EXPIRY-001", "review", "expiry is 120 days away", f"p: r → group:g{i:02}@acme-corp.com")
              for i in range(60)]
