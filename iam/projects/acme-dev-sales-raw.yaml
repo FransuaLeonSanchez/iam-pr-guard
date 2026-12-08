@@ -12,3 +12,6 @@ bindings:
   - role: roles/storage.objectViewer
     members:
       - group:sales-analysts@acme-corp.com
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:marketing-analytics@acme-corp.com
