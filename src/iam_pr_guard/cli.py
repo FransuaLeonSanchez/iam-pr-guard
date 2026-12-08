@@ -59,7 +59,8 @@ def main(argv: list[str] | None = None) -> int:
 def _review(args, policy: dict) -> int:
     policy_changed = args.head_policy is not None and (
         not args.head_policy.is_file() or args.head_policy.read_bytes() != args.policy.read_bytes())
-    result = review(read_dir(args.base), read_dir(args.head), args.branch, policy, args.today, policy_changed)
+    result = review(read_dir(args.base), read_dir(args.head), args.branch, policy, args.today, policy_changed,
+                    _policy_error(args.head_policy) if policy_changed else None)
     markdown = to_markdown(result)
     if args.out_json:
         args.out_json.write_text(to_json(result), encoding="utf-8")
@@ -72,6 +73,15 @@ def _review(args, policy: dict) -> int:
     return int(result.verdict in FAILING[args.fail_on])
 
 
+def _policy_error(path: Path) -> str | None:
+    """Why the policy edited by the pull request would not load, or None if it loads."""
+    try:
+        load_policy(path)
+    except (OSError, ValueError, yaml.YAMLError, RecursionError) as exc:
+        return str(exc)
+    return None
+
+
 def _request(folder: Path) -> dict:
     """Read request.yaml and check the types the review relies on."""
     request = yaml.safe_load((folder / "request.yaml").read_text(encoding="utf-8"))
@@ -79,8 +89,9 @@ def _request(folder: Path) -> dict:
         raise ValueError("request.yaml must be a mapping")  # noqa: TRY004 - a bad file, reported to the user
     missing = {"title", "branch", "submitted"} - request.keys()
     problems = [f"missing keys: {', '.join(sorted(missing))}"] if missing else []
-    if not isinstance(request.get("branch", ""), str):
-        problems.append("branch must be text")
+    for key in ("title", "branch"):
+        if not isinstance(request.get(key, ""), str):
+            problems.append(f"{key} must be text")
     if "submitted" in request and type(request["submitted"]) is not dt.date:  # a datetime is a date subclass
         problems.append("submitted must be a date written YYYY-MM-DD, without quotes or a time")
     if request.get("expect", "PASS") not in VERDICTS:
