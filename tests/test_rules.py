@@ -176,13 +176,7 @@ def test_blocking_findings_come_first():
 def test_renaming_the_file_does_not_hide_an_environment_change():
     head = {"acme-prod-sales-gold.yml": files(env="dev")["acme-prod-sales-gold.yaml"]}
     r = review(files(), head, BRANCH, POLICY, TODAY)
-    assert (r.verdict, rules(r)) == ("REVIEW", ["ENV-001"])
-
-
-def test_two_files_for_the_same_project_are_a_schema_problem():
-    head = {**files(), "acme-prod-sales-gold.yml": files(env="dev")["acme-prod-sales-gold.yaml"]}
-    r = review(files(), head, BRANCH, POLICY, TODAY)
-    assert r.verdict == "BLOCK" and "SCHEMA-001" in rules(r)
+    assert (r.verdict, rules(r)) == ("BLOCK", ["REMOVE-001", "SCHEMA-001"])  # round 2: only .yaml is read
 
 
 def test_prod_rules_still_apply_to_grants_added_while_relabelling_prod_as_dev():
@@ -232,3 +226,39 @@ def test_yaml_in_a_subfolder_is_not_silently_ignored():
     owner = files(grant("roles/owner", "user:someone@gmail.com"))["acme-prod-sales-gold.yaml"]
     r = review(files(), {**files(), "prod/acme-prod-sales-gold.yaml": owner}, BRANCH, POLICY, TODAY)
     assert (r.verdict, rules(r)) == ("BLOCK", ["SCHEMA-001"])
+
+
+# --- Found by the first live pull request and the second round of reviewers (DEVLOG entry 9) ------------
+
+
+def test_a_pull_request_that_changes_no_project_file_needs_no_ticket():
+    r = review(files(), files(), "fix/python-3.14-date-message", POLICY, TODAY)
+    assert (r.verdict, r.findings) == ("PASS", [])
+
+
+@pytest.mark.parametrize(("head", "policy_changed"), [({}, False), (files(), True)], ids=["deleted-file", "policy"])
+def test_deleting_a_project_file_or_editing_the_policy_still_needs_a_ticket(head, policy_changed):
+    assert "TICKET-001" in rules(review(files(), head, "cleanup", POLICY, TODAY, policy_changed))
+
+
+def test_a_project_file_added_by_the_same_pull_request_does_not_vouch_for_its_service_account():
+    member = "serviceAccount:exporter@partner-analytics-prod.iam.gserviceaccount.com"
+    head = {**files(grant("roles/bigquery.dataViewer", member)),
+            "partner-analytics-prod.yaml": "project: partner-analytics-prod\nenvironment: dev\nbindings: []\n"}
+    assert "MEMBER-005" in rules(review(files(), head, BRANCH, POLICY, TODAY))
+
+
+def test_a_new_project_file_needs_its_environment_checked():
+    new = files(name="acme-dev-finance-gold", env="dev")  # e.g. a deleted prod project coming back as dev
+    r = review(files(), {**files(), **new}, BRANCH, POLICY, TODAY)
+    assert (r.verdict, rules(r)) == ("REVIEW", ["ENV-001"])
+
+
+def test_gke_workload_identity_members_go_to_review_as_pool_identities():
+    r = run(grant("roles/bigquery.dataViewer", "serviceAccount:acme-prod-sales-gold.svc.id.goog[airflow/worker]"))
+    assert (r.verdict, rules(r)) == ("REVIEW", ["MEMBER-005"]) and "pool" in r.findings[0].message
+
+
+def test_an_edited_policy_that_cannot_be_loaded_blocks():
+    r = run(policy_changed=True, policy_error="policy.yaml: prod_environments must be listed in environments")
+    assert (r.verdict, rules(r)) == ("BLOCK", ["POLICY-001"]) and "prod_environments" in r.findings[0].message

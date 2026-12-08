@@ -61,7 +61,17 @@ def test_policy_edited_by_the_pr_is_flagged(tmp_path):
 def test_policy_deleted_by_the_pr_is_flagged(tmp_path):
     out = tmp_path / "report.json"
     main(review_args(tmp_path, BASE, "--head-policy", str(tmp_path / "gone.yaml"), "--out-json", str(out)))
-    assert [f["rule"] for f in read_json(out)["findings"]] == ["POLICY-001"]
+    assert [(f["rule"], f["severity"]) for f in read_json(out)["findings"]] == [("POLICY-001", "block")]
+
+
+def test_policy_edit_that_would_break_every_later_review_blocks(tmp_path):
+    edited = tmp_path / "policy.yaml"
+    edited.write_text(Path(POLICY).read_text(encoding="utf-8").replace("prod_environments: [prod]",
+                                                                         "prod_environments: [production]"),
+                      encoding="utf-8")
+    out = tmp_path / "report.json"
+    assert main(review_args(tmp_path, BASE, "--head-policy", str(edited), "--out-json", str(out))) == 1
+    assert [(f["rule"], f["severity"]) for f in read_json(out)["findings"]] == [("POLICY-001", "block")]
 
 
 def test_missing_policy_is_a_usage_error(tmp_path):
@@ -96,7 +106,9 @@ def run_batch(tmp_path, request_text, name="r1"):
     REQUEST.replace("feature/RITM0042101-a7k2", "12345"),
     REQUEST + "expect: OK\n",
     REQUEST + "expected_rules: ROLE-001\n",
-], ids=["list", "quoted-date", "datetime", "impossible-date", "number-branch", "unknown-verdict", "rules-not-list"])
+    REQUEST.replace("Read access", "2026-12-10"),
+], ids=["list", "quoted-date", "datetime", "impossible-date", "number-branch", "unknown-verdict", "rules-not-list",
+        "date-title"])
 def test_malformed_request_is_a_usage_error_that_names_the_request(tmp_path, capsys, request_text):
     assert run_batch(tmp_path, request_text, name="r1-malformed") == 2
     assert "r1-malformed" in capsys.readouterr().err

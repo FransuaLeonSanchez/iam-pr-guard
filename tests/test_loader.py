@@ -132,6 +132,7 @@ def test_parsed_file_knows_its_project_id():
     "principalSet://iam.googleapis.com/locations/global/workforcePools/acme-pool/group/sales-analysts",
     "serviceAccount:etl@partner-proj.iam.gserviceaccount.com",
     "serviceAccount:123456-compute@developer.gserviceaccount.com",
+    "serviceAccount:acme-prod-sales-gold.svc.id.goog[airflow/airflow-worker]",  # GKE Workload Identity, older form
 ])
 def test_valid_principal_formats_are_accepted(member):
     pf = parse_file(NAME, GOOD.replace("user:ana.torres@acme-corp.com", member), ENVS)
@@ -157,7 +158,8 @@ def test_quoted_expiry_gets_a_message_that_names_the_quotes():
     assert rules(pf) == ["SCHEMA-001"] and "quote" in pf.findings[0].message
 
 
-@pytest.mark.parametrize("name", ["prod/acme-prod-sales-gold.yaml", "acme-prod-sales-gold.YAML", "notes.txt"])
+@pytest.mark.parametrize("name", ["prod/acme-prod-sales-gold.yaml", "acme-prod-sales-gold.YAML", "notes.txt",
+                                  "acme-prod-sales-gold.yml"])
 def test_files_terraform_would_not_read_are_flagged(name):
     pf = parse_file(name, GOOD, ENVS)
     assert pf.broken and rules(pf) == ["SCHEMA-001"] and "unexpected file" in pf.findings[0].message
@@ -199,3 +201,38 @@ def test_policy_values_must_have_the_right_type(tmp_path, original, broken):
 def test_problem_locations_do_not_look_like_issue_references():
     pf = parse_file(NAME, GOOD.replace("roles/bigquery", "role/bigquery"), ENVS)
     assert "#" not in pf.findings[0].where and pf.findings[0].where.endswith("binding 1")
+
+
+# --- Found by the second round of reviewers (DEVLOG entry 9) -------------------------------------------
+
+
+def test_merge_keys_are_refused_because_pyyaml_releases_disagree_on_them():
+    merged = GOOD.replace("  - role: roles/bigquery.dataViewer\n",
+                          "  - <<: [{role: roles/owner}, {role: roles/bigquery.dataViewer}]\n")
+    pf = parse_file(NAME, merged, ENVS)
+    assert pf.broken and rules(pf) == ["SCHEMA-001"] and "merge" in pf.findings[0].message
+
+
+def test_deeply_nested_yaml_is_a_schema_problem_not_a_crash():
+    pf = parse_file(NAME, GOOD.replace("group:sales-analysts@acme-corp.com", "[" * 2000 + "]" * 2000), ENVS)
+    assert pf.broken and rules(pf) == ["SCHEMA-001"]
+
+
+def test_values_repeated_in_messages_are_shortened():
+    # Each alias line repeats the one before ten times: a few hundred bytes of YAML, a million-item value.
+    chain = "".join(f"      - &a{k} [{', '.join(['x'] * 10 if k == 0 else [f'*a{k - 1}'] * 10)}]\n" for k in range(6))
+    pf = parse_file(NAME, GOOD.replace("      - group:sales-analysts@acme-corp.com\n", chain), ENVS)
+    assert rules(pf) and max(len(f.message) for f in pf.findings) < 500
+
+
+@pytest.mark.parametrize(("original", "broken", "problem"), [
+    ("prod_environments: [prod]", "prod_environments: [production]", "prod_environments"),
+    ("  - roles/owner\n", "  - role/owner\n", "role/owner"),
+])
+def test_policy_values_that_could_never_match_are_rejected(tmp_path, original, broken, problem):
+    text = (ROOT / "policy.yaml").read_text(encoding="utf-8")
+    assert original in text
+    path = tmp_path / "policy.yaml"
+    path.write_text(text.replace(original, broken), encoding="utf-8")
+    with pytest.raises(ValueError, match=problem):
+        load_policy(path)
