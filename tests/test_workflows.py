@@ -58,3 +58,8 @@ def test_code_owners_cover_everything_that_decides_a_verdict():
 def test_ci_runs_both_sample_sets():
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "--requests samples/requests" in ci and "--requests samples/holdout" in ci
+
+
+def test_samples_use_a_frozen_copy_of_the_iam_state_so_access_requests_cannot_break_ci():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert ci.count("--base samples/base") == 2 and "iam/projects" not in ci

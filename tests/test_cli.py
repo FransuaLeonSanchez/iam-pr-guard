@@ -126,7 +126,7 @@ def test_batch_table_stays_aligned_for_long_request_names(tmp_path, capsys):
 
 
 def test_sample_requests_get_their_expected_verdicts(tmp_path):
-    code = main(["batch", "--base", str(ROOT / "iam" / "projects"),
+    code = main(["batch", "--base", str(ROOT / "samples" / "base"),
                  "--requests", str(ROOT / "samples" / "requests"), "--policy", POLICY, "--out", str(tmp_path)])
     rows = read_json(tmp_path / "summary.json")
     assert code == 0 and len(rows) == 10
