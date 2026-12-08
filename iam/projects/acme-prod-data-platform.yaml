@@ -10,3 +10,8 @@ bindings:
   - role: roles/iam.serviceAccountUser
     members:
       - group:platform-admins@acme-corp.com
+  - role: roles/iam.serviceAccountTokenCreator
+    members:
+      - user:diego.salas@acme-corp.com
+    expires: 2027-01-31
+    ticket: RITM0042105
