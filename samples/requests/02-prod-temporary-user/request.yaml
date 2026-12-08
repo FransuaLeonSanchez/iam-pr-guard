@@ -1,0 +1,4 @@
+title: Temporary read access to prod sales data for a new analyst
+branch: feature/RITM0042102-b3n8
+submitted: 2026-12-10
+expect: PASS

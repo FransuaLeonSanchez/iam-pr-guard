@@ -1,0 +1,12 @@
+project: acme-qa-marketing-silver
+environment: qa
+bindings:
+  - role: roles/bigquery.dataEditor
+    members:
+      - group:marketing-analytics@acme-corp.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:marketing-analytics@acme-corp.com
+  - role: role/bigquery.dataViewer
+    members:
+      - grup:sales-analysts@acme-corp.com

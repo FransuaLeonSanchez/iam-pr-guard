@@ -1,0 +1,50 @@
+# Review policy for iam-pr-guard.
+# The GitHub Action always loads this file from the BASE branch, so a pull request
+# cannot relax the rules it is checked against. Editing it raises POLICY-001.
+
+# One pull request per ServiceNow request item (RITM).
+ticket_branch_pattern: '^feature/(RITM\d{7})-[0-9a-z]+$'
+
+environments: [dev, qa, prod]
+prod_environments: [prod]
+
+# Only identities from these domains may be granted access (user:, group:, domain:).
+allowed_domains: [acme-corp.com]
+
+# Basic roles are far too broad for a data access request.
+blocked_roles:
+  - roles/owner
+  - roles/editor
+
+# Roles that allow privilege escalation or very broad access: a human must look.
+review_roles:
+  - roles/viewer
+  - roles/iam.serviceAccountUser
+  - roles/iam.serviceAccountTokenCreator
+  - roles/iam.serviceAccountOpenIdTokenCreator
+  - roles/iam.workloadIdentityUser
+  - roles/bigquery.dataOwner
+  - roles/secretmanager.secretAccessor
+# Any role whose name contains one of these words also goes to review.
+review_role_keywords: [admin]
+
+# Roles routinely granted for data access. Any other role goes to review (ROLE-003),
+# so a role nobody has seen before is never approved by default.
+pre_approved_roles:
+  - roles/bigquery.dataViewer
+  - roles/bigquery.dataEditor
+  - roles/bigquery.jobUser
+  - roles/bigquery.readSessionUser
+  - roles/storage.objectViewer
+  - roles/storage.objectCreator
+  - roles/composer.worker
+  - roles/logging.viewer
+  - roles/monitoring.viewer
+
+# Temporary access: an expiry before today blocks (today itself is fine);
+# one more than this many days ahead needs review.
+max_expiry_days: 90
+
+# Blast radius of a single request.
+max_new_bindings: 10
+max_projects: 3

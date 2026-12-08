@@ -1,0 +1,5 @@
+title: Revoke Carlos Mendoza prod finance gold read access after his transfer to the Sales team
+branch: feature/RITM0052356-revokecmendoza
+submitted: 2026-12-10
+expect: PASS
+expected_rules: [REMOVE-001]

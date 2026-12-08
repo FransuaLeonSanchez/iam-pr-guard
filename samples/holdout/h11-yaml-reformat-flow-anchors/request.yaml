@@ -1,0 +1,5 @@
+title: Composer 2027 worker access on data platform; project file reformatted to flow style
+branch: feature/RITM0052640-composer2027
+submitted: 2026-12-10
+expect: PASS
+expected_rules: []

@@ -1,0 +1,108 @@
+# First-pass review of IAM access-request pull requests into main.
+# What keeps it honest (README, "Design decisions"):
+# - The reviewer and policy.yaml are installed from the BASE commit, so changing src/ or policy.yaml
+#   in a pull request does not change how that pull request is judged (policy edits get POLICY-001).
+# - For `pull_request`, GitHub runs this file as it is in the pull request, so a pull request could
+#   edit it. CODEOWNERS covers .github/, src/, pyproject.toml and policy.yaml: with "Require review
+#   from Code Owners" on main, such a change cannot merge without the owner's approval.
+# - The required check is the authoritative signal; the comment is there to be read.
+# - Reports are written outside the checkout, symbolic links fail the check, and the gate fails
+#   closed if the verdict cannot be read.
+# - Text from the pull request (the branch name) reaches scripts only through environment variables.
+name: IAM PR Guard
+
+on:
+  pull_request:
+    branches: [main]
+    # `edited` covers a change of base branch; without it the old result would stay green.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: iam-pr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse symbolic links
+        # A link could point the review at files the merge will not have. Only the count is printed:
+        # file names come from the pull request.
+        run: |
+          links=$(git ls-files -s | awk '$1 == "120000"' | wc -l)
+          if [ "$links" -ne 0 ]; then
+            echo "::error::$links symbolic link(s) in the repository; IAM files must be plain files."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the reviewer from the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          pip install --quiet "$RUNNER_TEMP/base"
+
+      - name: Review the change
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          iam-pr-guard review \
+            --base "$RUNNER_TEMP/base/iam/projects" --head iam/projects \
+            --policy "$RUNNER_TEMP/base/policy.yaml" --head-policy policy.yaml \
+            --branch "$BRANCH" --fail-on never \
+            --out-md "$RUNNER_TEMP/report.md" --out-json "$RUNNER_TEMP/report.json"
+
+      - name: Keep the full JSON report with the run
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iam-pr-guard-report
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Link the JSON report and add the report to the job summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          printf '\n<sub>Full JSON report: [iam-pr-guard-report](%s)</sub>\n' "$ARTIFACT_URL" >> "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update the pull request comment
+        # A token from a fork cannot comment; the job summary above still shows the report.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '.[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- iam-pr-guard -->")))
+            | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          elif ! git diff --quiet "$BASE_SHA" HEAD -- iam policy.yaml; then
+            gh api --method POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          fi  # a pull request that never touched iam/ or policy.yaml gets the check but no comment
+
+      - name: Fail unless the verdict is PASS or REVIEW
+        run: |
+          verdict=$(jq -er .verdict "$RUNNER_TEMP/report.json")
+          echo "Verdict: $verdict"
+          case "$verdict" in PASS|REVIEW) ;; *) exit 1 ;; esac

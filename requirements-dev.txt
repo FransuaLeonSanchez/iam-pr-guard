@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest>=8.0
+ruff==0.17.6  # pinned: newer releases can add default rules and fail CI without a code change

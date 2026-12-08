@@ -1,0 +1,5 @@
+title: BigQuery read and export bucket access for the new sales export pipeline service account
+branch: feature/RITM0052334-salesexportsa
+submitted: 2026-12-10
+expect: PASS
+expected_rules: []

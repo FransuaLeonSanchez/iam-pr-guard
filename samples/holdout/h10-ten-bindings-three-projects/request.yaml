@@ -1,0 +1,5 @@
+title: Onboard pricing analytics team to sales raw, marketing silver and sales gold
+branch: feature/RITM0052310-pricingonboard
+submitted: 2026-12-10
+expect: PASS
+expected_rules: [DUP-001]

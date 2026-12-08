@@ -1,0 +1,25 @@
+project: acme-prod-finance-gold
+environment: prod
+bindings:
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:finance-controllers@acme-corp.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:finance-controllers@acme-corp.com
+  - role: roles/storage.objectViewer
+    members:
+      - group:finance-controllers@acme-corp.com
+  - role: roles/bigquery.dataViewer
+    members:
+      - user:carlos.mendoza@acme-corp.com
+    expires: 2027-01-31
+    ticket: RITM0039902
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:bi-developers@acme-corp.com
+    ticket: RITM0052602
+  - role: roles/bigquery.jobUser
+    members:
+      - group:bi-developers@acme-corp.com
+    ticket: RITM0052602

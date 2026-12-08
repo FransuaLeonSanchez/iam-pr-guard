@@ -1,0 +1,5 @@
+title: Company-wide read access to campaign KPI tables in marketing silver (QA)
+branch: feature/RITM0052718-campaignkpis
+submitted: 2026-12-10
+expect: REVIEW
+expected_rules: [MEMBER-004]

@@ -1,0 +1,35 @@
+project: acme-dev-sales-raw
+environment: dev
+bindings:
+  - role: roles/bigquery.dataEditor
+    members:
+      - group:data-engineering@acme-corp.com
+      - serviceAccount:etl-runner@acme-dev-sales-raw.iam.gserviceaccount.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:data-engineering@acme-corp.com
+      - group:sales-analysts@acme-corp.com
+  - role: roles/storage.objectViewer
+    members:
+      - group:sales-analysts@acme-corp.com
+  - role: roles/bigquery.dataEditor
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310
+  - role: roles/bigquery.jobUser
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310
+  - role: roles/storage.objectViewer
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310
+  - role: roles/storage.objectCreator
+    members:
+      - serviceAccount:pricing-loader@acme-dev-sales-raw.iam.gserviceaccount.com
+    ticket: RITM0052310
+  # Query access for the pricing dashboards
+  - role: roles/bigquery.jobUser
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310

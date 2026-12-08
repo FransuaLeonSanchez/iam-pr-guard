@@ -1,0 +1,4 @@
+title: Let an engineer impersonate the dbt service account to debug a job
+branch: feature/RITM0042105-e5r1
+submitted: 2026-12-10
+expect: REVIEW

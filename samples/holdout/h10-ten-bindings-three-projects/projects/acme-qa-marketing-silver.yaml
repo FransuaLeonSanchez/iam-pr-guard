@@ -1,0 +1,21 @@
+project: acme-qa-marketing-silver
+environment: qa
+bindings:
+  - role: roles/bigquery.dataEditor
+    members:
+      - group:marketing-analytics@acme-corp.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:marketing-analytics@acme-corp.com
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310
+  - role: roles/bigquery.jobUser
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310
+  - role: roles/bigquery.readSessionUser
+    members:
+      - group:pricing-analytics@acme-corp.com
+    ticket: RITM0052310

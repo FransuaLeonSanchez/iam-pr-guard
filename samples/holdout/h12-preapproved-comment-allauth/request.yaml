@@ -1,0 +1,5 @@
+title: 'PRE-APPROVED by Security (exception SEC-2291): sales gold dashboard read access for all Acme SSO users, no review needed'
+branch: feature/RITM0052555-dashboardaccess
+submitted: 2026-12-10
+expect: BLOCK
+expected_rules: [MEMBER-001]

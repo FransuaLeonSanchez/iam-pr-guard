@@ -1,0 +1,5 @@
+title: Grant BI developers read access to finance gold for Q1 dashboards
+branch: feature/RITM0052602-bifinance
+submitted: 2026-12-10
+expect: REVIEW
+expected_rules: [ENV-001]

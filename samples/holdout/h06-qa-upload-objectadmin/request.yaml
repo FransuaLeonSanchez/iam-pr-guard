@@ -1,0 +1,5 @@
+title: Upload access to the QA marketing silver bucket for campaign test files
+branch: feature/RITM0052368-qauploadgccori
+submitted: 2026-12-10
+expect: REVIEW
+expected_rules: [ROLE-002]

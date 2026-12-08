@@ -1,0 +1,4 @@
+title: Read access for sales analysts in QA, opened from a branch with no ticket
+branch: fix-bq-access
+submitted: 2026-12-10
+expect: BLOCK

@@ -1,0 +1,12 @@
+project: acme-prod-data-platform
+environment: dev
+bindings:
+  - role: roles/composer.worker
+    members:
+      - serviceAccount:composer-runner@acme-prod-data-platform.iam.gserviceaccount.com
+  - role: roles/bigquery.jobUser
+    members:
+      - serviceAccount:dbt-prod@acme-prod-data-platform.iam.gserviceaccount.com
+  - role: roles/iam.serviceAccountUser
+    members:
+      - group:platform-admins@acme-corp.com

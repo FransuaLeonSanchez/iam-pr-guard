@@ -1,0 +1,20 @@
+project: acme-prod-data-platform
+environment: prod
+bindings:
+  - role: roles/composer.worker
+    members:
+      - serviceAccount:composer-runner@acme-prod-data-platform.iam.gserviceaccount.com
+  - role: roles/bigquery.jobUser
+    members:
+      - serviceAccount:dbt-prod@acme-prod-data-platform.iam.gserviceaccount.com
+  - role: roles/iam.serviceAccountUser
+    members:
+      - group:platform-admins@acme-corp.com
+  - role: roles/bigquery.jobUser
+    members:
+      - serviceAccount:sales-export@acme-prod-data-platform.iam.gserviceaccount.com
+    ticket: RITM0052334
+  - role: roles/storage.objectCreator
+    members:
+      - serviceAccount:sales-export@acme-prod-data-platform.iam.gserviceaccount.com
+    ticket: RITM0052334

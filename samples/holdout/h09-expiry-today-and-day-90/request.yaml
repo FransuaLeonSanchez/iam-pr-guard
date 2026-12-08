@@ -1,0 +1,5 @@
+title: 'Year-end access: extend Maria Quispe sales gold read access to 10 Mar 2027 and same-day finance gold access for Lucia Ramos'
+branch: feature/RITM0052104-yearendaccess
+submitted: 2026-12-10
+expect: PASS
+expected_rules: [REMOVE-001]

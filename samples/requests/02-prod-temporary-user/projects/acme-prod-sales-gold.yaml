@@ -1,0 +1,29 @@
+project: acme-prod-sales-gold
+environment: prod
+bindings:
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:sales-analysts@acme-corp.com
+      - group:bi-developers@acme-corp.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:sales-analysts@acme-corp.com
+      - group:bi-developers@acme-corp.com
+  - role: roles/bigquery.dataEditor
+    members:
+      - serviceAccount:dbt-prod@acme-prod-data-platform.iam.gserviceaccount.com
+  - role: roles/bigquery.dataViewer
+    members:
+      - user:maria.quispe@acme-corp.com
+    expires: 2026-12-31
+    ticket: RITM0041187
+  - role: roles/bigquery.dataViewer
+    members:
+      - user:lucia.ramos@acme-corp.com
+    expires: 2027-01-15
+    ticket: RITM0042102
+  - role: roles/bigquery.jobUser
+    members:
+      - user:lucia.ramos@acme-corp.com
+    expires: 2027-01-15
+    ticket: RITM0042102

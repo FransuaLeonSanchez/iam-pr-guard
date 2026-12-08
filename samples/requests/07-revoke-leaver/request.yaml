@@ -1,0 +1,4 @@
+title: Remove access for an employee who left the company
+branch: feature/RITM0042107-g8t3
+submitted: 2026-12-10
+expect: PASS

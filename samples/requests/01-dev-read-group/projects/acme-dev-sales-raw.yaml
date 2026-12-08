@@ -1,0 +1,17 @@
+project: acme-dev-sales-raw
+environment: dev
+bindings:
+  - role: roles/bigquery.dataEditor
+    members:
+      - group:data-engineering@acme-corp.com
+      - serviceAccount:etl-runner@acme-dev-sales-raw.iam.gserviceaccount.com
+  - role: roles/bigquery.jobUser
+    members:
+      - group:data-engineering@acme-corp.com
+      - group:sales-analysts@acme-corp.com
+  - role: roles/storage.objectViewer
+    members:
+      - group:sales-analysts@acme-corp.com
+  - role: roles/bigquery.dataViewer
+    members:
+      - group:marketing-analytics@acme-corp.com
