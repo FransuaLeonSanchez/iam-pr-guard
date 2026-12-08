@@ -107,7 +107,7 @@ def test_policy_rejects_unknown_keys(tmp_path):
 def test_impossible_calendar_date_is_a_schema_problem_not_a_crash():
     pf = parse_file(NAME, GOOD.replace("2027-01-15", "2027-02-29"), ENVS)
     assert pf.broken and rules(pf) == ["SCHEMA-001"]
-    assert "out of range" in pf.findings[0].message
+    assert "range" in pf.findings[0].message  # 3.11-3.13: "out of range"; 3.14: "must be in range 1..28"
 
 
 def test_file_that_is_not_utf8_is_a_schema_problem_not_a_crash():
