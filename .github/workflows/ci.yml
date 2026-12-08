@@ -34,7 +34,7 @@ jobs:
         run: pytest -q
 
       - name: Development requests get their expected verdicts
-        run: iam-pr-guard batch --base iam/projects --requests samples/requests --policy policy.yaml --out out
+        run: iam-pr-guard batch --base samples/base --requests samples/requests --policy policy.yaml --out out
 
       - name: Held-out requests get their expected verdicts and rules
-        run: iam-pr-guard batch --base iam/projects --requests samples/holdout --policy policy.yaml --out out/holdout
+        run: iam-pr-guard batch --base samples/base --requests samples/holdout --policy policy.yaml --out out/holdout

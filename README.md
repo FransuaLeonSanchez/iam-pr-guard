@@ -47,7 +47,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e .                   # same as: pip install -r requirements.txt, plus the CLI
 
 # 1) Review the 10 sample requests against the demo IAM state
-iam-pr-guard batch --base iam/projects --requests samples/requests --policy policy.yaml --out out
+iam-pr-guard batch --base samples/base --requests samples/requests --policy policy.yaml --out out
 ```
 
 ```text
@@ -66,11 +66,13 @@ request                  verdict   +   -  rules                           expect
 
 Each request also gets its Markdown report in `out/<request>.md`, plus `out/summary.csv` and `out/summary.json`. A request folder holds `request.yaml` (title, branch, submission date, optionally `expect` and `expected_rules`) and a `projects/` folder with the project files it changes. `batch` exits with `1` if any request gets a different verdict or, when `expected_rules` is given, a different list of rules.
 
+The samples are written against `samples/base/`, a frozen copy of the demo IAM state. `iam/projects/` holds the same five files, but it is the folder the pull-request check protects, so an access request can change it without breaking the samples.
+
 ```bash
 # 2) Review one change: compare two folders of project files (this is what the GitHub Action does)
-cp -r iam/projects /tmp/head
+cp -r samples/base /tmp/head
 cp samples/requests/03-owner-external-prod/projects/* /tmp/head/
-iam-pr-guard review --base iam/projects --head /tmp/head \
+iam-pr-guard review --base samples/base --head /tmp/head \
   --branch feature/RITM0042103-c9p4 --policy policy.yaml --today 2026-12-10
 
 # 3) Run the tests and the linter
@@ -147,7 +149,7 @@ The lists behind these rules (allowed domains, blocked, review and pre-approved 
 | Held-out set: 16 requests in [`samples/holdout`](samples/holdout), written by two agents that never saw the code, **first run** | 16/16 verdicts and 16/16 exact lists of rules |
 | Adversarial review, round 1: two reviewers tried to break the tool and its GitHub Action | 21 problems found (4 high), all fixed test-first ([DEVLOG #8](DEVLOG.md#8-two-reviewers-tried-to-break-it)) |
 | Adversarial review, round 2: a correctness reviewer and a claims auditor, each finding checked by an agent told to refute it | 17 distinct problems confirmed (1 high, 3 medium), plus one found by the first real pull request; all fixed test-first or corrected here ([DEVLOG #9](DEVLOG.md#9-the-first-real-pull-request-and-a-second-review-round)) |
-| Tests over the loader, the rules, the report, the CLI and the workflows | 130 (one needs symbolic links, so it is skipped on Windows) |
+| Tests over the loader, the rules, the report, the CLI and the workflows | 131 (one needs symbolic links, so it is skipped on Windows) |
 | Mutation check: 40 realistic bugs injected one at a time (an off-by-one on the expiry limit, a missing HTML escape, a relabel judged by the new environment only, …) | 40/40 caught by the tests |
 | Speed | about a second for a whole batch, against minutes of reading per request |
 
@@ -165,7 +167,7 @@ After the review fixes the held-out verdicts are still 16/16. One label changed 
 
 ```bash
 # Reproduce the held-out run
-iam-pr-guard batch --base iam/projects --requests samples/holdout --policy policy.yaml --out out/holdout
+iam-pr-guard batch --base samples/base --requests samples/holdout --policy policy.yaml --out out/holdout
 ```
 
 ## Repository map
@@ -173,10 +175,11 @@ iam-pr-guard batch --base iam/projects --requests samples/holdout --policy polic
 ```text
 iam-pr-guard/
 ├── src/iam_pr_guard/        # the tool: loader, rules, report, CLI (about 620 lines)
-├── tests/                   # pytest suite (130 tests)
+├── tests/                   # pytest suite (131 tests)
 ├── policy.yaml              # the review policy: domains, role lists, limits
-├── iam/projects/            # demo IAM state: 5 fictional projects (dev, qa, prod)
+├── iam/projects/            # demo IAM state: 5 fictional projects (dev, qa, prod), guarded by the PR check
 ├── samples/
+│   ├── base/                # frozen copy of that state, which the sample requests are written against
 │   ├── requests/            # 10 development requests with their expected verdicts
 │   └── holdout/             # 16 held-out requests written by two independent agents
 ├── .github/
