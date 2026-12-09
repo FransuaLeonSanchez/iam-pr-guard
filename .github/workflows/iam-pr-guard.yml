@@ -1,5 +1,5 @@
 # First-pass review of IAM access-request pull requests into main.
-# What keeps it honest (README, "Design decisions"):
+# What keeps it honest (README, "How it works"):
 # - The reviewer and policy.yaml are installed from the BASE commit, so changing src/ or policy.yaml
 #   in a pull request does not change how that pull request is judged (policy edits get POLICY-001).
 # - For `pull_request`, GitHub runs this file as it is in the pull request, so a pull request could

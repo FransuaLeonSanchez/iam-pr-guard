@@ -36,7 +36,7 @@ def _clip(value) -> str:
 
 
 def _text(value) -> str:
-    """Untrusted text as inert Markdown: no line breaks, HTML, links, mentions or emphasis."""
+    """Untrusted text as inert Markdown: no line breaks, HTML, web links, mentions or emphasis."""
     text = _AUTOLINKS.sub(lambda m: m.group() + "\u200b", _clip(value))
     return _PUNCTUATION.sub(r"\\\1", text).replace("<", "&lt;").replace(">", "&gt;")
 
