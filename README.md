@@ -27,8 +27,8 @@ On every pull request into `main`, the workflow:
 
 1. validates the YAML files that changed;
 2. works out which access is **added** and which is **removed**;
-3. applies the [17 rules](#rules) set in [`policy.yaml`](policy.yaml);
-4. posts one comment with the verdict and the evidence, and updates it on every push;
+3. applies the [17 rules](#rules), with the lists and limits in [`policy.yaml`](policy.yaml);
+4. if the pull request changes `iam/` or `policy.yaml`, posts one comment with the verdict and the evidence, and updates it on every push;
 5. fails the check on **BLOCK**.
 
 PASS is not an approval. A person still approves every pull request; the tool only takes the repetitive part off their plate.
@@ -41,8 +41,8 @@ You need Python 3.11 or newer. The only runtime dependency is PyYAML ([`requirem
 git clone https://github.com/FransuaLeonSanchez/iam-pr-guard.git
 cd iam-pr-guard
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e .                   # installs requirements.txt and the iam-pr-guard command
+source .venv/bin/activate          # Windows: .venv\Scripts\activate, or source .venv/Scripts/activate in Git Bash
+pip install -e .                   # installs PyYAML and the iam-pr-guard command
 ```
 
 Review the 10 sample requests against the demo IAM state in `iam/projects/`:
@@ -67,10 +67,10 @@ request                  verdict   +   -  rules                           expect
 
 `+` and `-` are the bindings added and removed. Each request also gets its report in `out/<request>.md` (the same text the bot posts on GitHub) and a row in `out/summary.csv`. A sample request is a folder with a `request.yaml` (title, branch, date and the verdict I expect) and the project files it changes. `batch` exits with 1 if any verdict differs from the expected one.
 
-Review a single change the way the GitHub Action does, by comparing two folders (before and after). The `cp` lines are for Git Bash, WSL, macOS or Linux:
+Review a single change the way the GitHub Action does, by comparing two folders (before and after). These commands are for Git Bash, WSL, macOS or Linux:
 
 ```bash
-cp -r iam/projects /tmp/head
+rm -rf /tmp/head && cp -r iam/projects /tmp/head
 cp samples/requests/03-owner-external-prod/projects/* /tmp/head/
 iam-pr-guard review --base iam/projects --head /tmp/head \
   --branch feature/RITM0042103-c9p4 --policy policy.yaml --today 2026-12-10
@@ -106,14 +106,14 @@ flowchart LR
 | Rules | [`rules.py`](src/iam_pr_guard/rules.py) | Compares before and after, and applies the rules to what changed. |
 | Report | [`report.py`](src/iam_pr_guard/report.py) | Writes the Markdown comment and a JSON report. |
 | CLI | [`cli.py`](src/iam_pr_guard/cli.py) | `review` for one change, `batch` for a folder of sample requests. |
-| Workflow | [`iam-pr-guard.yml`](.github/workflows/iam-pr-guard.yml) | Runs the review on each pull request, posts the comment and sets the check. |
+| Workflow | [`iam-pr-guard.yml`](.github/workflows/iam-pr-guard.yml) | Runs the review on each pull request and sets the check; posts the comment when `iam/` or `policy.yaml` changes. |
 
 Some choices I made on purpose:
 
 - **No LLM inside the tool.** A merge check has to give the same answer every time and say exactly why. Plain rules do that, cost nothing to run, keep the IAM data inside the company and cannot be talked into a PASS by text hidden in the pull request. The LLM helped me build the tool; it does not run in it.
-- **The rules come from `main`.** The workflow installs the reviewer and `policy.yaml` from the base branch, so a pull request cannot loosen the rules it is checked against. Editing the policy raises POLICY-001.
+- **The rules come from `main`.** The workflow installs the reviewer and `policy.yaml` from the base branch, so a pull request cannot loosen the rules it is checked against. Editing the policy raises POLICY-001. The exception is the workflow file itself, which GitHub runs as it is in the pull request; on a real repository, [CODEOWNERS](.github/CODEOWNERS) and a required owner review cover it.
 - **Unknown means review.** A role that is not on the approved list, a service account from a project the repository does not know, or a new project file goes to a person.
-- **Text from the pull request is untrusted.** Branch names and YAML values are escaped before they go into the comment, so a pull request cannot fake a heading, a link or a mention.
+- **Text from the pull request is untrusted.** Branch names and YAML values are escaped before they go into the comment, so a pull request cannot fake a heading, a web link, an image or a mention. E-mail addresses are left as they are, so GitHub still shows them as `mailto:` links.
 - **The workflow follows GitHub's security advice** (GitHub, n.d.): minimal permissions, actions pinned to a commit, and the branch name passed through an environment variable instead of being pasted into the script.
 
 ## Rules
@@ -162,7 +162,7 @@ The lists behind the rules (allowed domains, role lists and limits) live in [`po
 
 ## How I built it with Claude Code
 
-I used Claude Code (model Claude Opus 5.5) in the Claude desktop app on Windows 11, with Python 3.12, Git Bash and the GitHub CLI. The agent read and wrote files, ran commands and could start helper agents. My part was the problem, which comes from my job, the limits (no real company data, official sources only) and the decisions on what stayed in.
+I used Claude Code (model Claude Opus 5.5) in the Claude desktop app on Windows 11, with Python 3.12, Git Bash and the GitHub CLI. The agent read and wrote files, ran commands and could start helper agents. I chose the problem, set the limits (no real company data, official sources only) and decided what stayed in.
 
 The topic comes from my own work: it is the review I repeat most often, and its output is easy to check, because a verdict is either right or wrong. I worked in five steps:
 
@@ -178,7 +178,7 @@ My prompts were in Spanish, so they are translated here; prompts 2 and 3 are one
 
 | # | From → to | Prompt |
 |---|---|---|
-| 1 | me → agent | "Take on the final project in the open tab. Read every lecture transcript, look at how I handled past assignments and use what you can find about my work … If something really cannot be found, ask me." |
+| 1 | me → agent | "Take on the final project in the open browser tab … use what you can find about my work … If something really cannot be found, ask me." |
 | 2 | agent → research helpers | "Gather the official facts that justify the default policy rules of a reviewer for GCP IAM access requests, with URLs … Official Google Cloud and GitHub documentation only." The searches could not mention me or my employer. |
 | 3 | agent → reviewer agents | "Try to make the tool give a wrong verdict or crash on inputs a real IAM repository could contain … Report only problems you can demonstrate. If you find nothing real, return an empty list. An empty list is a good result." |
 | 4 | me → agent | "Go ahead with all of it … do the whole repository exactly as the brief asks and upload everything." |
@@ -219,9 +219,9 @@ A possible next step is a short plain-language summary for the approver, written
 
 GitHub. (n.d.). *Secure use reference*. GitHub Docs. Retrieved December 8, 2026, from https://docs.github.com/en/actions/reference/security/secure-use
 
-Google Cloud. (2026a, December 7). *Use IAM securely*. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/using-iam-securely
+Google Cloud. (2026a, December 7). *Best practices for using service accounts securely*. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/best-practices-service-accounts
 
-Google Cloud. (2026b, December 7). *Best practices for using service accounts securely*. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/best-practices-service-accounts
+Google Cloud. (2026b, December 7). *Use IAM securely*. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/using-iam-securely
 
 Saltzer, J. H., & Schroeder, M. D. (1975). The protection of information in computer systems. *Proceedings of the IEEE, 63*(9), 1278–1308. https://doi.org/10.1109/PROC.1975.9939
 

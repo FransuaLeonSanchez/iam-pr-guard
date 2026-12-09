@@ -87,14 +87,14 @@ pre.tree .c { color: #5d7a8f; }
   font: 700 13px Inter, sans-serif; display: flex; align-items: center; justify-content: center; }
 .step .s { font-size: 13.5px; } .step .s b { color: #e9eff5; }
 /* results */
-.cm { border-collapse: separate; border-spacing: 4px; width: 100%; }
+.cm { border-collapse: separate; border-spacing: 4px; width: 100%; table-layout: fixed; }
 .cm th { font: 600 11px Inter, sans-serif; color: #43c1ea; letter-spacing: .06em; text-transform: uppercase; padding: 2px 4px; text-align: center; }
 .cm th.r { text-align: right; padding-right: 8px; }
 .cm td { text-align: center; font: 700 20px Poppins, sans-serif; height: 50px; border-radius: 8px; }
 .cm td.hit { background: rgba(46,200,160,.82); color: #fff; }
 .cm td.miss { background: #18232d; color: #4a5b6c; border: 1px solid #22303d; }
 .caption { font-size: 12.5px; color: #94a3b8; margin-top: 6px; }
-pre.term { margin: 0; font: 10.6px/1.6 "JetBrains Mono", Consolas, monospace; color: #cbd5e1; white-space: pre;
+pre.term { margin: 0; font: 11.5px/1.6 "JetBrains Mono", Consolas, monospace; color: #cbd5e1; white-space: pre;
   background: #0d141b; border: 1px solid #263442; border-radius: 8px; padding: 10px 12px; }
 pre.term .p { color: #2ec8a0; } pre.term .h { color: #5d7a8f; }
 pre.term .B { color: #ff8a8a; } pre.term .R { color: #fbc54a; } pre.term .P { color: #6fe08a; }
@@ -139,16 +139,16 @@ pre.yaml .bad { color: #ff9b9b; font-weight: 600; }
       <ul class="t">
         <li>A ticket (RITM) becomes a branch and a YAML change. Terraform applies it after the merge.</li>
         <li>Every review repeats the same checks: ticket, role, who gets it, expiry and size.</li>
-        <li>Most requests are fine, so a long queue is exactly when an owner role for a Gmail account slips through.</li>
+        <li>Because most requests are fine, a bad one, like an owner role for a Gmail account, is easy to miss in a long queue.</li>
       </ul>
     </div>
     <div class="card">
       <h3><i class="fa-solid fa-robot"></i>With iam-pr-guard</h3>
       <ul class="t">
-        <li>A check runs on every pull request and comments the evidence in under a second.</li>
+        <li>A check runs on every pull request. On an access request it comments the evidence within half a minute.</li>
         <li><span class="sev block">⛔ BLOCK</span> stops the merge. <span class="sev review">⚠ REVIEW</span> points the approver at what to read.</li>
         <li>A person still approves. The tool never says yes on its own.</li>
-        <li>The rules live in <code>policy.yaml</code>, so the team can change them without code.</li>
+        <li>Domains, role lists and limits live in <code>policy.yaml</code>, so the team can tune the rules without code.</li>
       </ul>
     </div>
   </div>
@@ -167,10 +167,10 @@ pre.yaml .bad { color: #ff9b9b; font-weight: 600; }
 <section class="slide">
   <div class="eyebrow">02 · System architecture</div>
   <h1><i class="fa-solid fa-diagram-project"></i>Five stages inside a GitHub Action</h1>
-  <p class="takeaway">Plain Python with one dependency. The rules live in a YAML policy that the team owns.</p>
+  <p class="takeaway">Plain Python with one dependency. The lists and limits behind the rules live in a YAML policy that the team owns.</p>
   <div class="pipe">
     <div class="stage"><div class="num">1 · TRIGGER</div><div class="ttl">Pull request</div>
-      <div class="txt">Every pull request into <code>main</code>. If it changes IAM files, the branch must name the ticket.</div></div>
+      <div class="txt">Every pull request into <code>main</code>. If it changes IAM files or the policy, the branch must name the ticket.</div></div>
     <div class="stage"><div class="num">2 · LOAD</div><div class="ttl">Validate YAML</div>
       <div class="txt">Each member becomes one binding. A broken file becomes a finding, not a crash.</div></div>
     <div class="stage"><div class="num">3 · DIFF</div><div class="ttl">Before vs after</div>
@@ -178,7 +178,7 @@ pre.yaml .bad { color: #ff9b9b; font-weight: 600; }
     <div class="stage"><div class="num">4 · RULES</div><div class="ttl">17 checks</div>
       <div class="txt">Driven by <code>policy.yaml</code>: domains, role lists, expiry and size limits.</div></div>
     <div class="stage"><div class="num">5 · REPORT</div><div class="ttl">Comment + check</div>
-      <div class="txt">One comment, updated on every push, a JSON report, and a check that fails on BLOCK.</div></div>
+      <div class="txt">A comment on access requests, updated on every push, a JSON report and a check that fails on BLOCK.</div></div>
   </div>
   <div class="grid" style="grid-template-columns: 1.05fr 1fr;">
     <div class="card">
@@ -188,16 +188,17 @@ pre.yaml .bad { color: #ff9b9b; font-weight: 600; }
 ├── rules.py   128  <span class="c"># diff + 17 rules → verdict</span>
 ├── report.py  117  <span class="c"># Markdown comment + JSON report</span>
 ├── cli.py     146  <span class="c"># review | batch</span>
-└── model.py    52  <span class="c"># dataclasses</span>
+├── model.py    52  <span class="c"># dataclasses</span>
+└── __init__.py, __main__.py   3 + 3
 tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
     </div>
     <div class="card">
-      <h3><i class="fa-solid fa-shield-halved"></i>Secure by design</h3>
+      <h3><i class="fa-solid fa-shield-halved"></i>Hard to game from a pull request</h3>
       <ul class="t" style="font-size: 13.5px;">
-        <li>The reviewer and <code>policy.yaml</code> come from the <span class="w">base</span> commit, so a pull request cannot change the rules it is judged by.</li>
+        <li>The reviewer and <code>policy.yaml</code> come from the <span class="w">base</span> commit, so a pull request cannot change its own rules. The workflow file runs from the pull request, so it needs an owner's review.</li>
         <li>Fails closed: reports go outside the checkout, symbolic links are refused, and only PASS or REVIEW lets the check pass.</li>
-        <li>The branch name reaches the script as an environment variable, which blocks script injection.</li>
-        <li>Text from the pull request is made inert: no fake heading, link, image or mention in the comment.</li>
+        <li>The branch name reaches the script as an environment variable, which blocks script injection (GitHub, n.d.).</li>
+        <li>Text from the pull request is made inert: no fake heading, web link, image or mention. E-mail addresses still show as links.</li>
       </ul>
     </div>
   </div>
@@ -207,8 +208,8 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
 <!-- 4 · RULES -->
 <section class="slide">
   <div class="eyebrow">03 · The rules</div>
-  <h1><i class="fa-solid fa-scale-balanced"></i>17 rules in six groups, set in policy.yaml</h1>
-  <p class="takeaway">Each rule is a check I already do by hand. The defaults follow Google Cloud's advice on least privilege.</p>
+  <h1><i class="fa-solid fa-scale-balanced"></i>17 rules in six groups, tuned by policy.yaml</h1>
+  <p class="takeaway">Each rule is a check I already do by hand, set to least privilege (Google Cloud, 2026a, 2026b; Saltzer &amp; Schroeder, 1975).</p>
   <div class="grid" style="grid-template-columns: repeat(3, 1fr); gap: 14px;">
     <div class="card fam"><h3><i class="fa-solid fa-user-shield"></i>Who gets access<span class="cnt">5 rules</span></h3>
       <div class="rl"><span class="sev block">block</span><span class="id">MEMBER-001</span><span><code>allUsers</code> or <code>allAuthenticatedUsers</code></span></div>
@@ -223,7 +224,7 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
       <div class="rl"><span class="sev review">review</span><span class="id">ROLE-003</span><span>a role that is not on the pre-approved list</span></div>
     </div>
     <div class="card fam"><h3><i class="fa-solid fa-ticket"></i>Traceability<span class="cnt">2 rules</span></h3>
-      <div class="rl"><span class="sev block">block</span><span class="id">TICKET-001</span><span>IAM files change, but the branch names no ticket</span></div>
+      <div class="rl"><span class="sev block">block</span><span class="id">TICKET-001</span><span>IAM files or the policy change, but the branch names no ticket</span></div>
       <div class="rl"><span class="sev review">review</span><span class="id">TICKET-002</span><span>a binding cites a different ticket than the branch</span></div>
     </div>
     <div class="card fam"><h3><i class="fa-solid fa-file-circle-check"></i>File hygiene<span class="cnt">2 rules</span></h3>
@@ -270,20 +271,21 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
     </div>
     <div>
       <div class="prompt"><div class="who">Kick-off · me → agent</div>
-        <div class="q">“Take on the final project in the open tab. Read every lecture transcript, look at how I handled past assignments and use what you can find about my work … If something really cannot be found, ask me.”</div>
+        <div class="q">“Take on the final project in the open browser tab … use what you can find about my work … If something really cannot be found, ask me.”</div>
         <span class="tag">goal</span><span class="tag">context</span><span class="tag">when to ask</span></div>
       <div class="prompt"><div class="who">Research · agent → helper agents</div>
-        <div class="q">“Gather the official facts that justify the default policy rules … with URLs. Official Google Cloud and GitHub documentation only.”</div>
+        <div class="q">“Gather the official facts that justify the default policy rules … with URLs … Official Google Cloud and GitHub documentation only.”</div>
         <span class="tag">clear scope</span><span class="tag">trusted sources</span></div>
       <div class="prompt"><div class="who">Review · agent → reviewer agents</div>
-        <div class="q">“Try to make the tool give a wrong verdict or crash … Report only problems you can demonstrate. An empty list is a good result.”</div>
+        <div class="q">“Try to make the tool give a wrong verdict or crash … Report only problems you can demonstrate. … An empty list is a good result.”</div>
         <span class="tag">adversarial</span><span class="tag">evidence required</span><span class="tag">no invented bugs</span></div>
       <div class="prompt"><div class="who">Simplify · me → agent</div>
         <div class="q">“Finish it, but simplify things: it should not be this complex.”</div>
         <span class="tag">cut scope</span></div>
+      <div class="caption" style="margin-top: 0;">Prompts translated from Spanish and shortened (… marks a cut). The full table is in the README.</div>
     </div>
   </div>
-  <div class="foot"><span>Prompts translated from Spanish and shortened. The full table is in the README.</span><span>5 / 10</span></div>
+  <div class="foot"><span>iam-pr-guard</span><span>5 / 10</span></div>
 </section>
 
 <!-- 6 · DEBUGGING -->
@@ -293,10 +295,10 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
   <p class="takeaway">Every fix started from something I could see fail, and ended with it passing.</p>
   <table class="t" style="font-size: 12.6px;">
     <tr><th style="width:26%">Symptom</th><th style="width:26%">Cause</th><th style="width:27%">Fix</th><th>Checked by</th></tr>
-    <tr><td>The first data script stopped with <code>unexpected EOF</code> and wrote no files</td><td>the agent's shell tool broke heredocs after a leading <code>cd</code></td><td>generator moved into a script file</td><td>all files written in one run</td></tr>
+    <tr><td>The first data script stopped with <code>unexpected&nbsp;EOF</code> and wrote no files</td><td>the agent's shell tool broke heredocs after a leading <code>cd</code></td><td>generator moved into a script file</td><td>all files written in one run</td></tr>
     <tr><td>A sample ended with a role that had no members</td><td><code>head -n 13</code> kept one line too many</td><td><code>head -n 12</code></td><td>sample 07: PASS with REMOVE-001</td></tr>
     <tr><td><code>expires: 2027-02-29</code> crashed the whole review: exit 2, no report</td><td>PyYAML raises a <code>ValueError</code> the loader did not catch</td><td>any parse error becomes SCHEMA-001 for that file</td><td>a failing test first, then green</td></tr>
-    <tr><td>YAML values could put links, images and @mentions into the comment</td><td>on GitHub a backslash does not stop autolinks</td><td>escape Markdown and HTML; a zero-width space after <code>@</code>, <code>#</code> and <code>://</code></td><td>GitHub's own renderer: no link, image or mention</td></tr>
+    <tr><td>YAML values could put links, images and @mentions into the comment</td><td>on GitHub a backslash does not stop autolinks</td><td>escape Markdown and HTML; a zero-width space after <code>@</code>, <code>#</code> and <code>://</code></td><td>GitHub's own renderer: no web link, image or mention</td></tr>
     <tr><td>A symbolic link <code>report.json → /dev/null</code> turned a BLOCK green</td><td>the check read a file the pull request could redirect</td><td>reports outside the checkout; only PASS or REVIEW passes</td><td>tests that read the workflow file</td></tr>
     <tr><td>CI failed on Python 3.14 only</td><td>3.14 words the impossible-date error differently</td><td>the test checks for “range”, which both versions use</td><td>CI green on 3.11 and 3.14</td></tr>
     <tr><td>The guard blocked that one-line fix (pull request #1)</td><td>TICKET-001 fired on every pull request</td><td>a ticket is needed only when IAM files or the policy change</td><td>a test for a code-only pull request</td></tr>
@@ -361,7 +363,7 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
 <section class="slide">
   <div class="eyebrow">06 · Results</div>
   <h1><i class="fa-solid fa-eye"></i>What the approver sees on the pull request</h1>
-  <p class="takeaway">One comment per pull request, updated on every push. Text inside the pull request cannot talk it out of a BLOCK.</p>
+  <p class="takeaway">One comment per access request, updated on every push. Text inside the pull request cannot talk it out of a BLOCK.</p>
   <div class="grid" style="grid-template-columns: 1fr 1fr; align-items: start;">
     <div class="card" style="padding: 14px 16px;">
       <h3><i class="fa-solid fa-code-pull-request"></i>The change in pull request #6</h3>
@@ -436,7 +438,7 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
       <ul class="t" style="font-size: 13.5px;">
         <li>622 lines of Python, 17 rules, one dependency.</li>
         <li>10 of 10 sample requests right, and 130 tests in CI.</li>
-        <li>Runs on every pull request, comments the evidence and fails the check on BLOCK.</li>
+        <li>Checks every pull request, comments the evidence on access requests and fails the check on BLOCK.</li>
       </ul>
     </div>
     <div class="card">
@@ -454,9 +456,10 @@ tests/  130 tests   ·   samples/  10 requests   ·   iam/  demo state</pre>
     </div>
   </div>
   <div class="card refs" style="margin-top: 16px; padding: 12px 18px;">
+    <h3 style="margin-bottom: 6px;"><i class="fa-solid fa-book"></i>References</h3>
     <p>GitHub. (n.d.). <i>Secure use reference</i>. GitHub Docs. Retrieved December 8, 2026, from https://docs.github.com/en/actions/reference/security/secure-use</p>
-    <p>Google Cloud. (2026a, December 7). <i>Use IAM securely</i>. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/using-iam-securely</p>
-    <p>Google Cloud. (2026b, December 7). <i>Best practices for using service accounts securely</i>. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/best-practices-service-accounts</p>
+    <p>Google Cloud. (2026a, December 7). <i>Best practices for using service accounts securely</i>. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/best-practices-service-accounts</p>
+    <p>Google Cloud. (2026b, December 7). <i>Use IAM securely</i>. Google Cloud Documentation. https://docs.cloud.google.com/iam/docs/using-iam-securely</p>
     <p>Saltzer, J. H., &amp; Schroeder, M. D. (1975). The protection of information in computer systems. <i>Proceedings of the IEEE, 63</i>(9), 1278–1308. https://doi.org/10.1109/PROC.1975.9939</p>
   </div>
   <div class="foot"><span>Thank you for reading. · Fransua León Sánchez</span><span>10 / 10</span></div>

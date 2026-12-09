@@ -140,7 +140,7 @@ def test_valid_principal_formats_are_accepted(member):
 
 
 @pytest.mark.parametrize("member", [
-    "serviceAccount:dvillanueva.home@gmail.com",  # not a service-account address
+    "serviceAccount:someone@gmail.com",  # not a service-account address
     "principalSet://goog/public:all",  # the v2 spelling of allUsers: not a federation pool
 ])
 def test_member_strings_that_only_look_valid_are_rejected(member):
