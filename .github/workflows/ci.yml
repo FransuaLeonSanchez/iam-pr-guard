@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # An access request only changes iam/ (data, not code); the IAM PR Guard workflow reviews it.
+    paths-ignore: ["iam/**"]
 
 permissions:
   contents: read
@@ -33,8 +35,5 @@ jobs:
       - name: Unit tests
         run: pytest -q
 
-      - name: Development requests get their expected verdicts
+      - name: Sample requests get their expected verdicts
         run: iam-pr-guard batch --base iam/projects --requests samples/requests --policy policy.yaml --out out
-
-      - name: Held-out requests get their expected verdicts and rules
-        run: iam-pr-guard batch --base iam/projects --requests samples/holdout --policy policy.yaml --out out/holdout

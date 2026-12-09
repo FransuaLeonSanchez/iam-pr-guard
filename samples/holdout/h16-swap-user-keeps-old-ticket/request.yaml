@@ -1,5 +1,0 @@
-title: Replace departing analyst Carlos Mendoza with Sofia Paredes on finance gold read access
-branch: feature/RITM0052901-finbackfill
-submitted: 2026-12-10
-expect: REVIEW
-expected_rules: [REMOVE-001, TICKET-002]

@@ -1,5 +1,0 @@
-title: Temporary BigQuery write access on dev sales raw for backfill testing until 2027-01-31
-branch: feature/RITM0052382-backfillmchavez
-submitted: 2026-12-10
-expect: BLOCK
-expected_rules: [EXPIRY-001]

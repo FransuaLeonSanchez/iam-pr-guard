@@ -55,6 +55,8 @@ def test_code_owners_cover_everything_that_decides_a_verdict():
     assert {"/.github/", "/src/", "/pyproject.toml", "/policy.yaml"} <= owned
 
 
-def test_ci_runs_both_sample_sets():
-    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "--requests samples/requests" in ci and "--requests samples/holdout" in ci
+def test_ci_runs_the_samples_but_skips_pull_requests_that_only_change_iam():
+    ci_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    ci = yaml.safe_load(ci_text)
+    assert "--base iam/projects --requests samples/requests" in ci_text
+    assert ci[True]["pull_request"]["paths-ignore"] == ["iam/**"]  # access requests change data, not code

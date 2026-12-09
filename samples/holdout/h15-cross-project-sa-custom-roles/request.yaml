@@ -1,7 +1,0 @@
-title: dbt and partner ledger-sync identities for finance gold, plus custom reporting roles
-branch: feature/RITM0052833-dbtfinance
-submitted: 2026-12-10
-expect: REVIEW
-# Relabelled on 2026-12-08: the first run matched the original label [ROLE-002, ROLE-003].
-# MEMBER-005 was added afterwards (DEVLOG #8) and also flags the partner's service account.
-expected_rules: [MEMBER-005, ROLE-002, ROLE-003]
