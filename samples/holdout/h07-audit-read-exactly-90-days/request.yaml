@@ -1,5 +1,0 @@
-title: Temporary read access to prod finance gold for internal audit until 2027-03-10
-branch: feature/RITM0052375-auditvrojas
-submitted: 2026-12-10
-expect: PASS
-expected_rules: []

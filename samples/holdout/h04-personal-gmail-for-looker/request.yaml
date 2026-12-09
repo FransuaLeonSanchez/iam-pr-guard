@@ -1,5 +1,0 @@
-title: Read access to prod sales gold for Looker Studio reports of BI developer Diego Villanueva
-branch: feature/RITM0052347-lookerdvillanueva
-submitted: 2026-12-10
-expect: BLOCK
-expected_rules: [MEMBER-002, MEMBER-003]

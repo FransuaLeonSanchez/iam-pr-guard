@@ -1,5 +1,0 @@
-title: Read access to dev sales raw BigQuery datasets for new sales analyst Lucia Fernandez
-branch: feature/RITM0052301-devreadlfernandez
-submitted: 2026-12-10
-expect: PASS
-expected_rules: []

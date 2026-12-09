@@ -101,7 +101,7 @@ def test_policy_rejects_unknown_keys(tmp_path):
         load_policy(path)
 
 
-# --- Found by the reviewer agents (DEVLOG entry 8) -------------------------------------------------
+# --- Found by the reviewer agents (first review round) --------------------------------------------
 
 
 def test_impossible_calendar_date_is_a_schema_problem_not_a_crash():
@@ -203,7 +203,7 @@ def test_problem_locations_do_not_look_like_issue_references():
     assert "#" not in pf.findings[0].where and pf.findings[0].where.endswith("binding 1")
 
 
-# --- Found by the second round of reviewers (DEVLOG entry 9) -------------------------------------------
+# --- Found by the second review round -------------------------------------------
 
 
 def test_merge_keys_are_refused_because_pyyaml_releases_disagree_on_them():

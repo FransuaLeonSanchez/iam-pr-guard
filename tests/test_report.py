@@ -45,7 +45,7 @@ def test_json_report_is_machine_readable():
     assert data["summary"]["added"] == 1
 
 
-# --- Found by the reviewer agents (DEVLOG entry 8) -------------------------------------------------
+# --- Found by the reviewer agents (first review round) --------------------------------------------
 
 
 def test_control_characters_cannot_start_a_new_line():

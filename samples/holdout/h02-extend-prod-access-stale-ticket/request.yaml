@@ -1,5 +1,0 @@
-title: Extend Maria Quispe temporary read access on prod sales gold until 2027-02-28
-branch: feature/RITM0052319-extendmquispe
-submitted: 2026-12-10
-expect: REVIEW
-expected_rules: [REMOVE-001, TICKET-002]

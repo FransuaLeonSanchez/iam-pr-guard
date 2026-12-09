@@ -170,7 +170,7 @@ def test_blocking_findings_come_first():
     assert [(f.rule, f.severity) for f in r.findings] == [("ROLE-001", "block"), ("MEMBER-003", "review")]
 
 
-# --- Found by the reviewer agents (DEVLOG entry 8) -------------------------------------------------
+# --- Found by the reviewer agents (first review round) --------------------------------------------
 
 
 def test_renaming_the_file_does_not_hide_an_environment_change():
@@ -228,7 +228,7 @@ def test_yaml_in_a_subfolder_is_not_silently_ignored():
     assert (r.verdict, rules(r)) == ("BLOCK", ["SCHEMA-001"])
 
 
-# --- Found by the first live pull request and the second round of reviewers (DEVLOG entry 9) ------------
+# --- Found by the first live pull request and the second review round -----------------------------
 
 
 def test_a_pull_request_that_changes_no_project_file_needs_no_ticket():
